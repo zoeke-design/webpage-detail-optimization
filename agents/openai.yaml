@@ -1,0 +1,4 @@
+interface:
+  display_name: "网页细节优化"
+  short_description: "从网站目标与视觉参考出发，系统优化信息结构、视觉规范、组件细节和交互体验"
+  default_prompt: "使用 $webpage-detail-optimization，根据网站目标、现有资料和设计反馈，制定并实施合适的网页设计或优化方案。"
