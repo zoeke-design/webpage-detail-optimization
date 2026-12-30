@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>交互前后对照</title>
+<style>
+:root{font-family:system-ui,sans-serif;color:#202824;background:#f5f7f6;line-height:1.6}*{box-sizing:border-box}body{margin:0}main{max-width:1100px;margin:auto;padding:56px 24px}a{color:#315949}h1{font-size:clamp(28px,5vw,44px);line-height:1.2;letter-spacing:-1px;margin:22px 0}h2{font-size:22px;margin:0 0 14px}.intro{max-width:700px;color:#56615b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:32px 0}.card{background:white;border:1px solid #dbe2dd;border-radius:18px;padding:24px;min-width:0}button{font:inherit;border:1px solid #cbd5ce;background:white;border-radius:9px;padding:8px 16px;cursor:pointer;color:inherit}button:focus-visible,a:focus-visible{outline:3px solid #407bda;outline-offset:3px}button[aria-pressed=true],.run{background:#243d32;color:white;border-color:#243d32}.choices{display:flex;gap:8px;flex-wrap:wrap}.panel{margin-top:20px;background:#f3f6f4;padding:20px;border-radius:12px;min-height:130px;transition:background-color 160ms}.panel strong{display:block}.meta{font-size:14px;color:#56615b}.status{min-height:28px;margin:18px 0 0}.pass{color:#19613b}.fail{color:#93400e}.result{padding:18px 0;border-top:1px solid #dbe2dd}.result p{margin:8px 0}.note{font-size:14px;color:#56615b}code{overflow-wrap:anywhere}summary{cursor:pointer}pre{white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#eaf0ec;border-radius:12px}@media(max-width:720px){main{padding:32px 20px}.grid{grid-template-columns:1fr}.card{padding:20px}}@media(prefers-reduced-motion:reduce){.panel{transition:none}}
+</style>
+<main><a href="layout-cases.html">← 排版对照</a><h1>选中了新内容，却看到了旧结果。</h1><p class="intro">第一项模拟较慢的返回，第二项较快。快速点击第一项再点第二项，观察选中项、结果与操作目标是否一致。右侧通过请求序号让旧结果失效；实际接口还应结合取消请求与组件生命周期。</p>
+<button class="run" id="run">运行乱序返回检查</button><p id="summary" role="status">尚未检查。自动检查使用独立实例，不影响下方手动操作。</p><div class="grid">
+<section class="card" id="before"><h2>修改前</h2><div class="choices" role="group" aria-label="修改前的内容选择"><button aria-pressed="true" data-key="a">第一项</button><button aria-pressed="false" data-key="b">第二项</button></div><div class="panel" aria-live="polite"><strong class="title">第一项的内容</strong><span class="meta">操作目标：<code>a</code></span></div><p class="status" role="status">已就绪</p><div class="result"></div></section>
+<section class="card" id="after"><h2>修改后</h2><div class="choices" role="group" aria-label="修改后的内容选择"><button aria-pressed="true" data-key="a">第一项</button><button aria-pressed="false" data-key="b">第二项</button></div><div class="panel" aria-live="polite"><strong class="title">第一项的内容</strong><span class="meta">操作目标：<code>a</code></span></div><p class="status" role="status">已就绪</p><div class="result"></div></section></div>
+<details><summary>查看修复机制与验收边界</summary><pre>let requestId = 0;
+async function select(key) {
+  const id = ++requestId;
+  setSelected(key);
+  setLoading(true); // 等待时禁用旧结果的后续操作
+  try {
+    const result = await load(key);
+    if (id !== requestId) return;
+    render(result); // 内容与操作目标来自同一份结果
+  } catch (error) {
+    if (id === requestId) showError(error);
+  } finally {
+    if (id === requestId) setLoading(false);
+  }
+}
+// 组件卸载时还需使当前请求失效，或使用框架的清理机制。</pre><p class="note">按钮组使用原生 button 与 aria-pressed，Tab 移动焦点，Enter 或空格选择；它不是 ARIA tab，不伪装成需要方向键导航的 tablist。本例只演示乱序结果隔离，不证明目标网站的错误重试、取消请求或完整无障碍已通过。</p></details></main>
+<script>
+(() => {
+  const labels={a:'第一项',b:'第二项'};
+  function make(root,fixed){
+    let generation=0, selected='a', content='a', disposed=false;
+    const buttons=[...root.querySelectorAll('[data-key]')];
+    const title=root.querySelector('.title'), target=root.querySelector('code'), status=root.querySelector('.status');
+    async function select(key,loader){
+      const id=++generation; selected=key;
+      buttons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.key===key)));
+      title.textContent='正在载入'+labels[key]+'…';target.textContent='等待结果';status.textContent='载入中';content=null;
+      try{ const result=await loader(key);
+        if(disposed || (fixed && id!==generation)) return;
+        content=result;title.textContent=labels[result]+'的内容';target.textContent=result;status.textContent='已就绪';
+      }catch(error){if(!disposed && (!fixed || id===generation)){title.textContent='载入失败';target.textContent='不可用';status.textContent='请重新选择';content=null;}}
+    }
+    buttons.forEach(b=>b.addEventListener('click',()=>select(b.dataset.key,key=>new Promise(resolve=>setTimeout(()=>resolve(key),key==='a'?650:120)))));
+    return {select,state:()=>({selected,content,target:target.textContent}),dispose:()=>{disposed=true;generation++;}};
+  }
+  const instances=[make(document.querySelector('#before'),false),make(document.querySelector('#after'),true)];
+  let running=false;
+  document.querySelector('#run').addEventListener('click',async()=>{
+    if(running)return;running=true;
+    // Use detached instances: checks cannot interfere with a user's visible selection.
+    const checks=[];
+    for(const fixed of [false,true]){
+      const detached=document.querySelector(fixed?'#after':'#before').cloneNode(true);
+      const instance=make(detached,fixed);let resolveA,resolveB;
+      const a=instance.select('a',()=>new Promise(resolve=>resolveA=resolve));
+      const b=instance.select('b',()=>new Promise(resolve=>resolveB=resolve));
+      resolveB('b');await b;resolveA('a');await a;
+      const state=instance.state();const pass=state.selected==='b'&&state.content==='b'&&state.target==='b';
+      checks.push({fixed,pass,state});instance.dispose();
+    }
+    checks.forEach(c=>{const box=document.querySelector(c.fixed?'#after .result':'#before .result');box.className='result '+(c.pass?'pass':'fail');box.textContent='自动检查 · '+(c.pass?'通过':'检出错位')+'：选中 '+c.state.selected+'，内容 '+c.state.content+'，操作目标 '+c.state.target;});
+    const expected=!checks[0].pass&&checks[1].pass;
+    document.querySelector('#summary').textContent=expected?'检查完成：修改前复现错位，修改后保持一致。':'检查结果不符合预期，请检查实现。';
+    document.querySelector('#summary').dataset.passed=String(expected);running=false;
+  });
+})();
+</script></html>

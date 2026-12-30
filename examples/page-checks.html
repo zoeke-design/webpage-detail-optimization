@@ -1,0 +1,59 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>页面任务验证</title>
+<style>*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;background:#f5f7f6;color:#202824}main{max-width:1140px;margin:auto;padding:40px 24px}h1{font-size:clamp(28px,4vw,42px);line-height:1.25}a{color:#315949}.intro{max-width:760px;color:#56615b}.controls{display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin:28px 0}button,select{font:inherit;border:1px solid #cbd5ce;border-radius:8px;padding:8px 14px;background:white;color:inherit}button{cursor:pointer;background:#243d32;color:white}button:focus-visible,select:focus-visible{outline:3px solid #407bda;outline-offset:3px}.card{border:1px solid #dbe2dd;border-radius:16px;padding:24px;background:white;margin:24px 0;min-width:0}h2{font-size:24px;margin:0 0 8px}.scroll{overflow:auto;max-width:100%;border:1px solid #dde4df;border-radius:8px}iframe{height:370px;display:block;border:0;background:white}ol{padding-left:24px}.pass{color:#19613b}.fail{color:#93400e}.muted{color:#56615b;font-size:14px}#summary{font-weight:600;min-height:26px}@media(max-width:600px){main{padding:24px 16px}.card{padding:16px}}
+</style><main><a href="layout-cases.html">← 前后对照案例</a><h1>把修复放回完整页面。</h1><p class="intro">三个合成页面任务，检查宽表格、内容替换与滚动导航是否各自保持正确。这些是可重复的测试样本，不是线上项目成绩。切换宽度后运行检查；预览区域允许局部横向滚动，不会撑宽整页。</p><div class="controls"><label>页面宽度 <select id="width"><option>375</option><option>768</option><option>1440</option></select></label><label><input type="checkbox" id="fault"> 注入示例故障</label><button id="run">运行页面检查</button></div><p id="summary" role="status">等待运行</p>
+<section class="card"><h2>01 · 工具页面</h2><p>保留紧凑侧栏与数据表；窄屏重排，表格在自身区域滚动。</p><div class="scroll"><iframe title="工具页面预览" id="tool"></iframe></div><ol id="tool-results"></ol></section>
+<section class="card"><h2>02 · 文档页面</h2><p>固定头部、长代码、锚点定位与目录高亮；特别检查短小的最后一节。</p><div class="scroll"><iframe title="文档页面预览" id="docs"></iframe></div><ol id="docs-results"></ol></section>
+<section class="card"><h2>03 · 只修改内容</h2><p>切换说明文字时保留原组件样式、按钮目标与同级组件。</p><div class="scroll"><iframe title="内容替换页面预览" id="content"></iframe></div><ol id="content-results"></ol></section><p class="muted">勾选“注入示例故障”可验证检查器确实能发现失败，而不是始终显示通过。检查器会操作这些预览中的滚动位置与说明文字，不连接外部接口，不读取或修改其他页面。检查失败时显示实测值；通过只代表列出的条件，不等于完整无障碍或跨浏览器认证。</p></main>
+<script>
+(() => {
+const base=`<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}body{margin:0;font:16px/1.6 system-ui,sans-serif;color:#233b30;background:#fff}button,a{font:inherit}a{color:#315949}button{padding:8px 14px;border:1px solid #bccdc1;border-radius:6px;background:#edf4ef;color:#233b30;cursor:pointer}a:focus-visible,button:focus-visible{outline:3px solid #407bda;outline-offset:2px}h1{font-size:26px;line-height:1.25}h2{font-size:20px}code{font:14px/1.6 monospace}</style>`;
+const tool=base+`<style>.layout{display:grid;grid-template-columns:180px minmax(0,1fr);min-height:370px}aside{padding:20px;background:#edf3ef}article{padding:20px;min-width:0}.table-scroll{overflow:auto;max-width:100%}table{width:100%;min-width:800px;border-collapse:collapse}th,td{text-align:left;padding:8px 12px;border-bottom:1px solid #dbe4dd;white-space:nowrap}@media(max-width:600px){.layout{grid-template-columns:minmax(0,1fr)}aside{padding:12px 20px}}</style><div class="layout"><aside>工作区<br>记录与筛选</aside><article><h1>记录列表</h1><p>示例数据，用于验证列宽与局部滚动。</p><div class="table-scroll" tabindex="0" role="region" aria-label="记录数据表"><table><thead><tr><th>条目</th><th>状态</th><th>负责人</th><th>最近更新</th><th>备注</th></tr></thead><tbody><tr><td>示例记录一</td><td>进行中</td><td>成员 A</td><td>周一</td><td>此列需要保留完整信息</td></tr><tr><td>示例记录二</td><td>已完成</td><td>成员 B</td><td>周二</td><td>用于验证表格不会撑宽主体</td></tr></tbody></table></div></article></div>`;
+const docs=base+`<style>header{position:sticky;top:0;height:56px;background:#edf3ef;z-index:1;display:flex;gap:18px;align-items:center;padding:0 20px}header a[aria-current]{font-weight:700;text-decoration-thickness:3px}article{padding:0 20px;min-width:0}section{scroll-margin-top:72px}#start{min-height:500px}#details{min-height:500px}#end{min-height:120px;padding-bottom:20px}.code{max-width:100%;overflow:auto;background:#edf3ef;padding:12px}pre{margin:0;min-width:780px}h2{margin-top:16px}</style><header><a href="#start">入门</a><a href="#details">详细说明</a><a href="#end">末节</a></header><article><section id="start"><h1>使用说明</h1><p>保持阅读字号，长代码在自己的容器内滚动。</p><div class="code" tabindex="0" role="region" aria-label="代码示例"><pre><code>const example = { description: "A deliberately long line for testing local scrolling without shrinking article text." };</code></pre></div></section><section id="details"><h2>详细说明</h2><p>滚动到此处时，目录应同步。</p></section><section id="end"><h2>末节</h2><p>最后一节比视口短，滚到底仍需正确高亮。</p></section></article><script>
+const sections=[...document.querySelectorAll('section')], links=[...document.querySelectorAll('header a')];
+function sync(){const bottom=scrollY+innerHeight>=document.documentElement.scrollHeight-2;const current=bottom?sections.at(-1):sections.filter(s=>s.getBoundingClientRect().top<=80).at(-1)||sections[0];links.forEach(a=>{if(a.hash==='#'+current.id)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current')});}
+links.forEach(a=>a.addEventListener('click',e=>{e.preventDefault();const section=document.querySelector(a.hash);scrollTo({top:section.offsetTop-72,behavior:'instant'});sync();}));addEventListener('scroll',sync,{passive:true});addEventListener('resize',sync);sync();
+<\/script>`;
+const content=base+`<style>main{max-width:650px;padding:24px;margin:auto}.box{padding:20px;border:1px solid #dbe4dd;border-radius:10px;overflow-wrap:anywhere}.description{line-height:1.6}.action{display:inline-block;padding:8px 14px;border:1px solid #bccdc1;border-radius:6px;background:#edf4ef;color:#233b30;text-decoration:none}h2{margin:24px 0 12px}</style><main><h1>开始使用</h1><div class="box"><p class="description">先选择一个起点。</p><a class="action" href="#next">继续</a></div><h2>相关信息</h2><p class="peer">同级区域保持原有样式。</p><button id="replace">替换说明文字</button><section id="next"><h2>下一步</h2></section></main><script>document.querySelector('#replace').addEventListener('click',()=>{document.querySelector('.description').textContent='选择适合自己的起点，再根据需要调整内容。较长的说明应自然换行，同时保留已有的组件规则与下一步操作。';});<\/script>`;
+const frames={tool,docs,content};
+const loaded=Object.entries(frames).map(([id,src])=>new Promise(resolve=>{const frame=document.getElementById(id);frame.addEventListener('load',resolve,{once:true});frame.srcdoc=src;}));
+function applyWidth(){document.querySelectorAll('iframe').forEach(f=>f.style.width=document.querySelector('#width').value+'px');}applyWidth();
+function invalidate(){applyWidth();document.querySelector('#summary').textContent='条件已更改，请重新运行检查。';delete document.querySelector('#summary').dataset.passed;document.querySelectorAll('ol').forEach(x=>x.replaceChildren());}
+document.querySelector('#width').addEventListener('change',invalidate);document.querySelector('#fault').addEventListener('change',invalidate);
+const tick=()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+let busy=false;
+document.querySelector('#run').addEventListener('click',async()=>{if(busy)return;busy=true;const run=document.querySelector('#run');run.disabled=true;document.querySelector('#width').disabled=true;document.querySelector('#fault').disabled=true;const results=[];document.querySelector('#summary').textContent='检查中…';
+function check(id,name,pass,detail){results.push({id,name,pass,detail});}
+function noOverflow(w){return w.document.documentElement.scrollWidth<=w.innerWidth;}
+function styles(w,el){const s=w.getComputedStyle(el);return Object.fromEntries(['fontFamily','fontSize','fontWeight','lineHeight','color','backgroundColor','padding','border','borderRadius','display'].map(k=>[k,s[k]]));}
+try{await Promise.all(loaded);
+const faulty=document.querySelector('#fault').checked;
+// Reset source for every run so repeated checks test a real transition.
+await Promise.all(Object.entries(frames).map(([id,source])=>new Promise(resolve=>{
+const f=document.getElementById(id);f.addEventListener('load',resolve,{once:true});
+if(faulty && id==='tool') source=source.replace('.layout{display:grid;', '.layout{min-width:900px;display:grid;');
+if(faulty && id==='docs') source=source.replace('bottom?sections.at(-1)', 'bottom?sections[1]');
+if(faulty && id==='content') source=source.replace("document.querySelector('.description').textContent=", "document.querySelector('.action').style.fontSize='22px';document.querySelector('.description').textContent=");
+f.srcdoc=source;
+})));await tick();
+const tw=document.querySelector('#tool').contentWindow,td=tw.document,table=td.querySelector('.table-scroll');
+check('tool','主体不横向溢出',noOverflow(tw),td.documentElement.scrollWidth+' / '+tw.innerWidth+'px');
+const shouldScroll=table.clientWidth<800;
+check('tool','表格保留完整列并在自身滚动',table.scrollWidth>=800 && (!shouldScroll||table.scrollWidth>table.clientWidth),'表格 '+table.scrollWidth+'，容器 '+table.clientWidth+'px');
+check('tool','窄屏侧栏重排，宽屏保留双列',td.querySelector('aside').getBoundingClientRect().bottom<=td.querySelector('article').getBoundingClientRect().top+1?tw.innerWidth<=600:tw.innerWidth>600,'视口 '+tw.innerWidth+'px');
+const cw=document.querySelector('#content').contentWindow,cd=cw.document,desc=cd.querySelector('.description'),button=cd.querySelector('.action');
+const before=JSON.stringify([styles(cw,desc),styles(cw,button),styles(cw,cd.querySelector('.peer'))]);const href=button.getAttribute('href');const old=desc.textContent;
+cd.querySelector('#replace').click();await tick();
+check('content','内容替换生效',desc.textContent.includes('较长的说明'),desc.textContent===old?'已是替换后的状态':'已更新说明');
+check('content','组件与同级样式保持，操作目标保持',before===JSON.stringify([styles(cw,desc),styles(cw,button),styles(cw,cd.querySelector('.peer'))])&&button.getAttribute('href')===href,'比较 3 个元素的样式与链接目标');
+check('content','长内容自然换行且主体不溢出',noOverflow(cw)&&desc.getBoundingClientRect().right<=cw.innerWidth,'文档 '+cd.documentElement.scrollWidth+' / '+cw.innerWidth+'px');
+const dw=document.querySelector('#docs').contentWindow,dd=dw.document;
+check('docs','正文不溢出，代码自身可滚动',noOverflow(dw)&&dd.querySelector('.code').scrollWidth>=780,'文档 '+dd.documentElement.scrollWidth+' / '+dw.innerWidth+'px');
+dd.querySelector('a[href="#details"]').click();await tick();const top=dd.querySelector('#details').getBoundingClientRect().top;
+check('docs','点击定位避开固定头部并同步目录',top>=56&&top<=81&&dd.querySelector('[aria-current]').hash==='#details','标题起点 '+Math.round(top)+'px');
+dw.scrollTo(0,dd.documentElement.scrollHeight);await tick();check('docs','短末节在页面底部仍正确高亮',dd.querySelector('[aria-current]').hash==='#end','当前 '+dd.querySelector('[aria-current]').hash);
+}catch(error){check('tool','检查器执行',false,error.message);}finally{
+for(const id of ['tool','docs','content']){const list=document.getElementById(id+'-results');list.replaceChildren();for(const result of results.filter(x=>x.id===id)){const item=document.createElement('li');item.className=result.pass?'pass':'fail';item.textContent=(result.pass?'通过 · ':'未通过 · ')+result.name+'（'+result.detail+'）';list.append(item);}}
+const pass=results.filter(x=>x.pass).length;document.querySelector('#summary').textContent=pass+' / '+results.length+' 项通过 · '+document.querySelector('#width').value+'px';document.querySelector('#summary').dataset.passed=String(pass===9);run.disabled=false;document.querySelector('#width').disabled=false;document.querySelector('#fault').disabled=false;busy=false;
+}});
+})();
+</script></html>
